@@ -4,7 +4,7 @@
 <meta name="description" content="Site officiel du Billard Club Prayssacois (Lot) : présentation du club, écoles de billard, compétitions, tournois internes, réservation des tables et espace réservé aux adhérents.">
 <title>Billard Club Prayssacois</title><style>html,body,#root { margin:0; padding:0; height:100%; }</style></head>
 <body><div id="root"></div>
-<script>window.__SITE_BUILD_DATE__="12/11/2026 (b)";</script>
+<script>window.__SITE_BUILD_DATE__="15/11/2026 (synthèse)";</script>
 <script>(() => {
   var __create = Object.create;
   var __defProp = Object.defineProperty;
@@ -18183,6 +18183,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
               ] })
             ] })
           ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(SeancesFormation, { adminMode, formateurNames: formateurs.map((f) => f.nom).filter(Boolean) }),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { style: styles5.card, children: [
             /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { style: styles5.cardHeadRow, children: [
               /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "p4-serif", style: styles5.cardTitle, children: "Formations propos\xE9es par la F\xE9d\xE9ration et la Ligue" }),
@@ -18320,6 +18321,124 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
   var WOOD4 = "#0a1628";
   var CREAM5 = "#fdf8f0";
   var GOLD5 = "#c9a227";
+  function seanceSeasonStart(dateStr) {
+    const m = /^(\d{4})-(\d{2})/.exec(dateStr || "");
+    if (!m) return null;
+    return Number(m[2]) >= 8 ? Number(m[1]) : Number(m[1]) - 1;
+  }
+  function SeancesFormation({ adminMode, formateurNames }) {
+    const h = import_react6.createElement;
+    const [seances, setSeances] = (0, import_react6.useState)([]);
+    const [loaded, setLoaded] = (0, import_react6.useState)(false);
+    const [saison, setSaison] = (0, import_react6.useState)(currentSeasonStartYear());
+    const [msg, setMsg] = (0, import_react6.useState)("");
+    const [adhNames, setAdhNames] = (0, import_react6.useState)([]);
+    (0, import_react6.useEffect)(() => {
+      (async () => {
+        try {
+          const r = await window.storage.get("p5:adherents", true);
+          const list = r && r.value ? JSON.parse(r.value) : [];
+          setAdhNames(list.map((a) => `${a.prenom || ""} ${a.nom || ""}`.trim()).filter(Boolean).sort((a, b) => a.localeCompare(b, "fr")));
+        } catch (e) {
+        }
+      })();
+    }, []);
+    (0, import_react6.useEffect)(() => {
+      (async () => {
+        try {
+          const r = await window.storage.get("p4:seances", true);
+          setSeances(r && r.value ? JSON.parse(r.value) : []);
+          setLoaded(true);
+        } catch (e) {
+          setMsg("Impossible de charger les s\xE9ances (connexion). Modifications bloqu\xE9es.");
+        }
+      })();
+    }, []);
+    const persist = (next) => {
+      if (!loaded) { setMsg("Modification refus\xE9e : donn\xE9es non charg\xE9es. Rechargez la page."); return; }
+      setSeances(next);
+      window.storage.set("p4:seances", JSON.stringify(next), true).then(() => setMsg("✓ Enregistr\xE9"), () => setMsg("⚠ Enregistrement non effectu\xE9 (voir bandeau rouge)"));
+    };
+    const cur = currentSeasonStartYear();
+    const years = Array.from(new Set([cur, ...seances.map((s) => seanceSeasonStart(s.date)).filter((y) => y !== null)])).sort((a, b) => b - a);
+    const inSeason = seances.filter((s) => seanceSeasonStart(s.date) === saison).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+    const nbSeances = inSeason.length;
+    const nomsOf = (s) => (s.noms || []).map((n) => (n || "").trim()).filter(Boolean);
+    const formesOf = (s) => s.noms ? nomsOf(s).length : Number(s.formes) || 0;
+    const nbParticipations = inSeason.reduce((t, s) => t + formesOf(s), 0);
+    const distinctSet = new Set();
+    let legacy = 0;
+    inSeason.forEach((s) => { if (s.noms) nomsOf(s).forEach((n) => distinctSet.add(n.toLowerCase())); else legacy += Number(s.formes) || 0; });
+    const nbFormes = distinctSet.size + legacy;
+    const groupBy = (keyFn) => {
+      const m = {};
+      inSeason.forEach((s) => { const k = keyFn(s) || "Non pr\xE9cis\xE9"; m[k] = m[k] || { seances: 0, formes: 0 }; m[k].seances++; m[k].formes += formesOf(s); });
+      return Object.entries(m).sort((a, b) => b[1].seances - a[1].seances);
+    };
+    const MOIS = ["janvier", "f\xE9vrier", "mars", "avril", "mai", "juin", "juillet", "ao\xFBt", "septembre", "octobre", "novembre", "d\xE9cembre"];
+    const gameLabel = (id) => (GAME_TYPES.find((g) => g.id === id) || { label: id }).label;
+    const parMois = {};
+    inSeason.forEach((s) => { const k = s.date.slice(0, 7); parMois[k] = parMois[k] || { seances: 0, formes: 0 }; parMois[k].seances++; parMois[k].formes += formesOf(s); });
+    const upd = (id, patch) => persist(seances.map((s) => s.id === id ? { ...s, ...patch } : s));
+    const add = () => {
+      const t = /* @__PURE__ */ new Date();
+      const iso = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+      persist([...seances, { id: `sf${Date.now()}`, date: iso, formateur: "", jeu: "", categorie: "", noms: [""] }]);
+      setSaison(seanceSeasonStart(iso));
+    };
+    const del = (id) => { if (window.confirm("Supprimer cette s\xE9ance ?")) persist(seances.filter((s) => s.id !== id)); };
+    const cardStyle = { background: "#fdf8f0", border: "1px solid #C9C2AE", borderRadius: 8, padding: 16, margin: "14px 0" };
+    const num = { fontSize: 34, fontWeight: 700, color: "#B1432F", lineHeight: 1 };
+    const lab = { fontSize: 12.5, color: "#5F5E5A" };
+    const inp = { fontSize: 12.5, padding: "4px 6px", border: "1px solid #C9C2AE", borderRadius: 4 };
+    const th = { textAlign: "left", fontSize: 11.5, background: "#f3ecd8", padding: "5px 6px", border: "1px solid #C9C2AE" };
+    const td = { padding: 3, border: "1px solid #C9C2AE", verticalAlign: "middle" };
+    const synth = (title, rows) => h("div", { style: { flex: "1 1 220px", minWidth: 200 } },
+      h("p", { style: { margin: "0 0 4px", fontSize: 12.5, fontWeight: 700 } }, title),
+      rows.length === 0 ? h("p", { style: { margin: 0, fontSize: 12, color: "#8a8368" } }, "—") :
+      rows.map(([k, v]) => h("div", { key: k, style: { fontSize: 12.5, display: "flex", justifyContent: "space-between", gap: 8, borderBottom: "1px dotted #C9C2AE", padding: "2px 0" } }, h("span", null, k), h("span", null, `${v.seances} s\xE9ance${v.seances > 1 ? "s" : ""} \xB7 ${v.formes} form\xE9${v.formes > 1 ? "s" : ""}`))));
+    return h("div", { style: cardStyle, "data-testid": "seances-card" },
+      h("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 } },
+        h("p", { className: "p4-serif", style: { margin: 0, fontSize: 18, fontWeight: 700, color: "#0a1628", flex: 1 } }, "S\xE9ances de formation"),
+        h("select", { value: saison, onChange: (e) => setSaison(Number(e.target.value)), style: inp, "aria-label": "Saison" }, years.map((y) => h("option", { key: y, value: y }, `Saison ${seasonLabelOfStartYear(y)}`))),
+        adminMode && h("button", { onClick: add, style: { border: "1px dashed #8A8368", background: "transparent", borderRadius: 4, padding: "5px 10px", fontSize: 12.5 }, "data-testid": "seance-add" }, "+ Ajouter une s\xE9ance")),
+      h("div", { style: { display: "flex", gap: 36, flexWrap: "wrap", marginBottom: adminMode ? 12 : 0 } },
+        h("div", null, h("div", { style: num, "data-testid": "nb-seances" }, nbSeances), h("div", { style: lab }, `s\xE9ance${nbSeances > 1 ? "s" : ""} de formation`)),
+        h("div", null, h("div", { style: num, "data-testid": "nb-formes" }, nbFormes), h("div", { style: lab }, `personne${nbFormes > 1 ? "s" : ""} diff\xE9rente${nbFormes > 1 ? "s" : ""} form\xE9e${nbFormes > 1 ? "s" : ""}`))),
+      adminMode && h("div", null,
+        msg && h("p", { style: { fontSize: 12, margin: "0 0 6px", color: msg.startsWith("⚠") ? "#B1432F" : "#1E5A48" } }, msg),
+        h("div", { style: { overflowX: "auto" } },
+          h("datalist", { id: "seance-formateurs" }, formateurNames.map((n) => h("option", { key: n, value: n }))),
+          h("datalist", { id: "seance-adherents" }, adhNames.map((n) => h("option", { key: n, value: n }))),
+          h("table", { style: { width: "100%", borderCollapse: "collapse", minWidth: 760 } },
+            h("thead", null, h("tr", null, ["Date", "Formateur", "Type de jeu", "Cat\xE9gorie", "Form\xE9s (1 \xE0 6 noms)", ""].map((c) => h("th", { key: c, style: th }, c)))),
+            h("tbody", null, inSeason.map((s) => h("tr", { key: s.id },
+              h("td", { style: td }, h("input", { type: "date", value: s.date, onChange: (e) => upd(s.id, { date: e.target.value }), style: inp })),
+              h("td", { style: td }, h("input", { list: "seance-formateurs", value: s.formateur, onChange: (e) => upd(s.id, { formateur: e.target.value }), style: { ...inp, width: 140 } })),
+              h("td", { style: td }, h("select", { value: s.jeu, onChange: (e) => upd(s.id, { jeu: e.target.value }), style: inp }, h("option", { value: "" }, "—"), GAME_TYPES.slice().sort((a, b) => a.label.localeCompare(b.label, "fr")).map((g) => h("option", { key: g.id, value: g.id }, g.label)))),
+              h("td", { style: td }, h("input", { value: s.categorie, onChange: (e) => upd(s.id, { categorie: e.target.value }), placeholder: "ex. D\xE9butants", style: { ...inp, width: 110 } })),
+              h("td", { style: td }, (() => {
+                const noms = s.noms || Array.from({ length: Math.max(1, Number(s.formes) || 1) }, () => "");
+                const setNoms = (arr) => upd(s.id, { noms: arr, formes: void 0 });
+                return h("div", { style: { display: "flex", flexDirection: "column", gap: 3 } },
+                  s.noms === void 0 && Number(s.formes) > 0 && h("span", { style: { fontSize: 11, color: "#8a5a00" } }, `Ancienne saisie : ${s.formes} form\xE9(s) \u2014 saisissez les noms`),
+                  noms.map((n, i) => h("div", { key: i, style: { display: "flex", gap: 3 } },
+                    h("input", { list: "seance-adherents", value: n, placeholder: `Form\xE9 ${i + 1}`, onChange: (e) => setNoms(noms.map((x, j) => j === i ? e.target.value : x)), style: { ...inp, width: 170 }, "data-testid": "nom-forme" }),
+                    noms.length > 1 && h("button", { onClick: () => setNoms(noms.filter((_, j) => j !== i)), title: "Retirer ce nom", style: { border: "1px solid #C9C2AE", background: "#fff", borderRadius: 4, fontSize: 11 } }, "\u2715"))),
+                  noms.length < 6 && h("button", { onClick: () => setNoms([...noms, ""]), "data-testid": "nom-add", style: { alignSelf: "flex-start", border: "1px dashed #8A8368", background: "transparent", borderRadius: 4, fontSize: 11.5, padding: "2px 8px" } }, "+ Ajouter un form\xE9"));
+              })()),
+              h("td", { style: td }, h("button", { onClick: () => del(s.id), title: "Supprimer", style: { border: "1px solid #C9C2AE", background: "#fff", borderRadius: 4 } }, "✕")))),
+              inSeason.length === 0 && h("tr", null, h("td", { colSpan: 6, style: { ...td, fontSize: 12, color: "#8a8368", padding: 8 } }, "Aucune s\xE9ance enregistr\xE9e pour cette saison."))))),
+        h("div", { style: { marginTop: 14, padding: 12, background: "#fff", border: "1px solid #C9C2AE", borderRadius: 6 }, "data-testid": "seances-synthese" },
+          h("p", { style: { margin: "0 0 8px", fontSize: 14, fontWeight: 700 } }, `Synth\xE8se de la saison ${seasonLabelOfStartYear(saison)}`),
+          h("p", { style: { margin: "0 0 10px", fontSize: 13 } }, `${nbSeances} s\xE9ance(s), ${nbFormes} personne(s) diff\xE9rente(s) form\xE9e(s), ${nbParticipations} participation(s) au total` + (nbSeances ? `, soit ${(nbParticipations / nbSeances).toFixed(1).replace(".", ",")} par s\xE9ance.` : ".")),
+          h("div", { style: { display: "flex", gap: 20, flexWrap: "wrap" } },
+            synth("Par type de jeu", groupBy((s) => s.jeu ? gameLabel(s.jeu) : "")),
+            synth("Par formateur", groupBy((s) => s.formateur)),
+            synth("Par cat\xE9gorie", groupBy((s) => s.categorie)),
+            synth("Par mois", Object.entries(parMois).sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => [`${MOIS[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`, v])))),
+        h("p", { style: { fontSize: 11.5, color: "#5F5E5A", margin: "8px 0 0" } }, "Les visiteurs ne voient que les deux totaux ci-dessus. Le d\xE9tail et la synth\xE8se ne sont visibles qu'en mode administrateur ou formateur.")));
+  }
   var styles5 = {
     page: { minHeight: "100vh", background: "radial-gradient(ellipse at 50% 40%, #0096d6 0%, #007BB5 35%, #005a85 65%, #003a57 100%)", padding: 14 },
     shell: { maxWidth: 1180, margin: "0 auto", background: "transparent", borderRadius: 10, overflow: "hidden" },
@@ -27457,6 +27576,7 @@ Continuer ?`;
                 adminMode && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { style: styles13.miniAdd, onClick: addDoc, children: "+ Ajouter un document" })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { style: styles13.pageIntro, children: "Statuts, comptes-rendus d'assembl\xE9es g\xE9n\xE9rales et de r\xE9unions de bureau, r\xE8glement int\xE9rieur \u2014 retrouvez ici les documents officiels du club." }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SyntheseSaisonBloc, { adminMode }),
               /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "no-print", style: styles13.seasonTabs, children: seasonTabs.map((t) => {
                 const on = t.id === activeTab && filterCat !== "archive" && filterCat !== "editos";
                 return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
@@ -27614,6 +27734,279 @@ Continuer ?`;
   var WOOD11 = "#0a1628";
   var CREAM12 = "#fdf8f0";
   var GOLD12 = "#c9a227";
+  // ===================== Synthèse de saison (AG) =====================
+  var SYNTH_INDEX_KEY = "p5:syntheses:index";
+  var SYNTH_DRAFT_KEY = "p5:synthese:draft";
+  function synthIso(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function synthFR(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+  }
+  function synthDefaultSeason() {
+    const t = /* @__PURE__ */ new Date();
+    const cur = currentSeasonStartYear();
+    return t.getMonth() === 7 ? cur - 1 : cur;
+  }
+  async function synthGet(key, fb) {
+    try {
+      const r = await window.storage.get(key, true);
+      return r && r.value ? JSON.parse(r.value) : fb;
+    } catch (e) {
+      return fb;
+    }
+  }
+  async function computeSynthese(startYear) {
+    const MOIS_C = ["janv.", "f\xE9vr.", "mars", "avr.", "mai", "juin", "juil.", "ao\xFBt", "sept.", "oct.", "nov.", "d\xE9c."];
+    const today = /* @__PURE__ */ new Date();
+    const seasonStart = new Date(startYear, 7, 1);
+    const seasonEnd = new Date(startYear + 1, 6, 31, 23, 59);
+    const asOfDate = today < seasonEnd ? today : seasonEnd;
+    const asOf = synthIso(asOfDate);
+    const inSeasonDate = (iso) => !!iso && iso >= `${startYear}-08-01` && iso <= `${startYear + 1}-07-31`;
+    const cur = currentSeasonStartYear();
+    const adh = await synthGet("p5:adherents", []);
+    const actifs = adh.filter((a) => !a.desengage);
+    const evoTotal = async (y) => {
+      if (y === cur && actifs.length > 0) return actifs.length;
+      const snap = await synthGet(evolutionKey(y), null);
+      if (snap && typeof snap.total === "number") return snap.total;
+      return y === EVOLUTION_FIRST_YEAR ? EVOLUTION_DEFAULT_FIRST : null;
+    };
+    const evolution = [];
+    for (let y = EVOLUTION_FIRST_YEAR; y <= startYear; y++) evolution.push({ label: seasonLabelOfStartYear(y), total: y === startYear && startYear !== cur ? await evoTotal(y) : await evoTotal(y) });
+    const total = evolution.length ? evolution[evolution.length - 1].total : null;
+    const prevTotal = evolution.length > 1 ? evolution[evolution.length - 2].total : null;
+    const ages = agesForYear(actifs, startYear);
+    let prevAvg = null;
+    const pSnap = startYear - 1 === ARCHIVE_PYRAMID_2025.year ? ARCHIVE_PYRAMID_2025 : await synthGet(pyramidPhotoKey(startYear - 1), null);
+    if (pSnap && pSnap.total) prevAvg = pSnap.sumAges / pSnap.total;
+    const statuts = {};
+    actifs.forEach((a) => { const k = a.statut || "Non pr\xE9cis\xE9"; statuts[k] = (statuts[k] || 0) + 1; });
+    const nouveaux = actifs.filter((a) => fullYearFromAA(a.depuis) === startYear).length;
+    const sous = {};
+    SOUS_STATUTS.forEach((s) => { sous[s.key] = actifs.filter((a) => a.sousStatuts && a.sousStatuts[s.key]).length; });
+    const comps = (await synthGet("p5:competitions", [])).filter((c) => inSeasonDate(c.date));
+    const byType = TYPE_META.map((t) => ({ label: t.label, n: comps.filter((c) => c.type === t.id).length }));
+    const joues = comps.filter((c) => c.date <= asOf).length;
+    const clubComps = comps.filter((c) => c.auClub).sort((a, b) => a.date.localeCompare(b.date)).map((c) => ({ nom: c.nom, date: c.date, categorie: c.categorie }));
+    const joueurs = /* @__PURE__ */ new Set();
+    comps.forEach((c) => (c.lieux || []).forEach((l) => (l.joueurs || []).forEach((j) => { if (j && j.trim()) joueurs.add(j.trim()); })));
+    // heures réservées
+    const monthHours = Array(12).fill(0);
+    let hoursMembers = 0, hoursCourses = 0, hoursEvents = 0;
+    const keys = [];
+    for (let m = getMonday3(seasonStart); m <= asOfDate; m = new Date(m.getFullYear(), m.getMonth(), m.getDate() + 7)) keys.push({ key: "resa:week:" + m.toISOString().slice(0, 10), monday: new Date(m) });
+    for (let i = 0; i < keys.length; i += 12) {
+      const chunk = keys.slice(i, i + 12);
+      const res = await Promise.all(chunk.map((k) => synthGet(k.key, [])));
+      res.forEach((arr, idx) => {
+        const monday = chunk[idx].monday;
+        arr.forEach((b) => {
+          const d = new Date(monday); d.setDate(d.getDate() + b.day);
+          if (d < seasonStart || d > asOfDate) return;
+          const g = b.recurringGroup || "";
+          if (g.startsWith("block-") || (b.name || "").toLowerCase().indexOf("indispo") === 0 && g.startsWith("block")) return;
+          if (g.startsWith("course-")) hoursCourses++;
+          else if (g.startsWith("compet-") || g.startsWith("tournoi-")) hoursEvents++;
+          else { hoursMembers++; monthHours[(d.getMonth() + 5) % 12]++; }
+        });
+      });
+    }
+    const monthsOrder = [7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6];
+    const parMois = monthsOrder.map((mi, i) => ({ label: MOIS_C[mi], n: monthHours[(mi + 5) % 12] }));
+    // école
+    const horaires = await synthGet("p4:horaires", []);
+    const formateurs = (await synthGet("p4:formateurs", [])).map((f) => f.nom).filter((n) => n && n !== "Nom Pr\xE9nom");
+    const seances = (await synthGet("p4:seances", [])).filter((s) => inSeasonDate(s.date));
+    const eleves = /* @__PURE__ */ new Set();
+    let elevesLegacy = 0;
+    seances.forEach((s) => { if (s.noms) s.noms.forEach((n) => { if (n && n.trim()) eleves.add(n.trim().toLowerCase()); }); else elevesLegacy += Number(s.formes) || 0; });
+    const news = [...await synthGet("home:news", []), ...await synthGet("home:news:archive", [])];
+    const newsDated = news.filter((n) => inSeasonDate(n.date));
+    const actionsFaites = (await synthGet("p1:actions_faites", [])).map((a) => ({ titre: a.titre, date: a.date, description: a.description })).filter((a) => a.titre);
+    const actionsAFaire = (await synthGet("p1:actions_a_faire", DEFAULT_ACTIONS_A_FAIRE)).map((a) => a.titre).filter(Boolean);
+    const extras = await synthGet("p6:extraprojects", []);
+    const pr = await synthGet("p6:projects", {});
+    const projets = [...PROJECTS_META, ...extras].map((m) => ({ titre: m.title, progress: (pr[m.id] || {}).progress || 0, abandoned: !!(pr[m.id] || {}).abandoned }));
+    return {
+      version: 1, startYear, label: seasonLabelOfStartYear(startYear), asOf, generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      adherents: { total, prevTotal, evolution, avgAge: ages.avg, prevAvgAge: prevAvg, bands: AGE_BANDS.map((b, i) => ({ label: b.label, n: ages.bands[i] })), sansDate: ages.sansDate, statuts, nouveaux, sous },
+      competitions: { total: comps.length, joues, aVenir: comps.length - joues, byType, club: clubComps, joueursInscrits: joueurs.size },
+      billards: { membres: hoursMembers, cours: hoursCourses, evenements: hoursEvents, parMois },
+      ecole: { horaires: horaires.map((h2) => ({ jour: h2.jour, debut: h2.debut, fin: h2.fin, formateurs: h2.formateurs, categories: h2.categories })), formateurs, seances: seances.length, eleves: eleves.size + elevesLegacy },
+      vie: { actualites: newsDated.length, actionsFaites, actionsAFaire },
+      projets
+    };
+  }
+  function SyntheseDoc({ snap, mode }) {
+    const h = import_react14.createElement;
+    const d = snap.data, m = snap.manual || {};
+    const edit = mode === "apercu";
+    const Box = (txt) => edit ? h("div", { style: { border: "2px dashed #d9822b", background: "#fff1e0", color: "#8a4a00", padding: "6px 10px", borderRadius: 4, fontSize: 12.5, margin: "6px 0" } }, "✎ \xC0 compl\xE9ter : " + txt) : null;
+    const sec = { pageBreakBefore: "always", paddingTop: 6 };
+    const H = (t) => h("h2", { style: { fontFamily: "Georgia, serif", color: "#0a1628", borderBottom: "3px solid #c9a227", paddingBottom: 4, margin: "0 0 12px", fontSize: 21 } }, t);
+    const Key = (v, l) => h("div", { style: { flex: "1 1 140px", textAlign: "center", border: "1px solid #c9a227", borderRadius: 8, padding: "12px 6px", background: "#fffdf5" } }, h("div", { style: { fontSize: 34, fontWeight: 700, color: "#B1432F", lineHeight: 1 } }, v === null || v === void 0 ? "—" : v), h("div", { style: { fontSize: 12, color: "#444", marginTop: 4 } }, l));
+    const Bars = (rows, color, unit) => {
+      const max = Math.max(1, ...rows.map((r) => r.n === null ? 0 : r.n));
+      return h("div", { style: { display: "flex", gap: 6, alignItems: "flex-end", height: 120, margin: "8px 0 20px" } }, rows.map((r) => h("div", { key: r.label, style: { flex: 1, textAlign: "center", fontSize: 10.5 } }, h("div", { style: { fontWeight: 700 } }, r.n === null ? "n/d" : r.n), h("div", { style: { background: color, height: Math.max(2, (r.n || 0) / max * 80), borderRadius: "3px 3px 0 0", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" } }), h("div", { style: { color: "#555" } }, r.label))));
+    };
+    const diff = d.adherents.total !== null && d.adherents.prevTotal !== null ? d.adherents.total - d.adherents.prevTotal : null;
+    const P = (t) => h("p", { style: { margin: "4px 0", fontSize: 13.5, lineHeight: 1.5 } }, t);
+    const titre = mode === "etape" ? `Point d'\xE9tape au ${synthFR(snap.asOf)}` : `Synth\xE8se de la saison ${snap.label}`;
+    return h("div", { className: "synth-doc", style: { background: "#fff", color: "#222", fontFamily: "Arial, sans-serif", padding: 24, maxWidth: 820, margin: "0 auto" } },
+      edit && h("div", { style: { background: "#B1432F", color: "#fff", fontWeight: 700, textAlign: "center", padding: 6, marginBottom: 12, fontSize: 13 } }, `APER\xC7U – DONN\xC9ES AU ${synthFR(snap.asOf)}`),
+      h("div", { style: { textAlign: "center", padding: "30px 0 20px", background: "#0a1628", color: "#c9a227", borderRadius: 8, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" } },
+        h("div", { style: { fontSize: 14, letterSpacing: 2 } }, "BILLARD CLUB PRAYSSACOIS"),
+        h("div", { style: { fontFamily: "Georgia, serif", fontSize: 30, fontWeight: 700, margin: "10px 0", color: "#fff" } }, titre),
+        mode === "etape" && h("div", { style: { fontSize: 13, color: "#f0e2a8" } }, `Situation interm\xE9diaire de la saison ${snap.label}`),
+        mode !== "etape" && h("div", { style: { fontSize: 13, color: "#f0e2a8" } }, m.dateAG ? `Assembl\xE9e g\xE9n\xE9rale du ${synthFR(m.dateAG)}` : "Document pr\xE9par\xE9 pour l'assembl\xE9e g\xE9n\xE9rale")),
+      !m.dateAG && mode !== "etape" && Box("date de l'assembl\xE9e g\xE9n\xE9rale"),
+      h("div", { style: { display: "flex", gap: 10, flexWrap: "wrap", margin: "18px 0" } },
+        Key(d.adherents.total, "adh\xE9rents" + (diff !== null ? ` (${diff >= 0 ? "+" : ""}${diff} vs ${d.adherents.evolution.length > 1 ? d.adherents.evolution[d.adherents.evolution.length - 2].label : "saison pr\xE9c."})` : "")),
+        Key(d.competitions.total, "comp\xE9titions au calendrier"),
+        Key(d.billards.membres, "heures de billard r\xE9serv\xE9es"),
+        Key(m.nbEleves || d.ecole.eleves || null, "\xE9l\xE8ves de l'\xE9cole")),
+      m.mot ? h("div", { style: { margin: "12px 0", padding: 12, borderLeft: "4px solid #c9a227", background: "#fffdf5" } }, h("div", { style: { fontWeight: 700, marginBottom: 4 } }, "Le mot du pr\xE9sident"), h("div", { style: { whiteSpace: "pre-wrap", fontSize: 13.5 } }, m.mot)) : Box("mot du pr\xE9sident"),
+      // Adhérents
+      h("div", { style: sec }, H("Les adh\xE9rents"),
+        P(`${d.adherents.total === null ? "Effectif non disponible" : d.adherents.total + " adh\xE9rents"} sur la saison ${snap.label}` + (diff !== null ? `, soit ${diff >= 0 ? "+" : ""}${diff} par rapport \xE0 la saison pr\xE9c\xE9dente (${d.adherents.prevTotal}).` : ".")),
+        P(`${d.adherents.nouveaux} nouvel(s) adh\xE9rent(s) arriv\xE9(s) en ${d.startYear}.` + (d.adherents.avgAge ? ` \xC2ge moyen : ${d.adherents.avgAge.toFixed(1).replace(".", ",")} ans` + (d.adherents.prevAvgAge ? ` (${d.adherents.prevAvgAge.toFixed(1).replace(".", ",")} ans la saison pr\xE9c\xE9dente).` : ".") : "")),
+        P("Par statut : " + Object.entries(d.adherents.statuts).map(([k, v]) => `${k} ${v}`).join(" \xB7 ") + ` — dont ${d.adherents.sous.competiteur} comp\xE9titeur(s), ${d.adherents.sous.arbitre} arbitre(s), ${d.adherents.sous.formateur} formateur(s).`),
+        h("p", { style: { fontWeight: 700, margin: "14px 0 0", fontSize: 13 } }, "\xC9volution du nombre d'adh\xE9rents"), Bars(d.adherents.evolution.map((e) => ({ label: e.label, n: e.total })), "#2A5CAA"),
+        h("p", { style: { fontWeight: 700, margin: "6px 0 0", fontSize: 13 } }, "R\xE9partition par \xE2ge"), Bars(d.adherents.bands, "#c9a227"),
+        d.adherents.sansDate > 0 && P(`(${d.adherents.sansDate} adh\xE9rent(s) sans date de naissance non compt\xE9(s) dans les \xE2ges.)`)),
+      // Compétitions
+      h("div", { style: sec }, H("Les comp\xE9titions"),
+        P(`${d.competitions.total} comp\xE9titions inscrites au calendrier de la saison : ${d.competitions.joues} d\xE9j\xE0 jou\xE9es et ${d.competitions.aVenir} \xE0 venir.`),
+        P(d.competitions.byType.map((t) => `${t.label} : ${t.n}`).join(" \xB7 ")),
+        P(`${d.adherents.sous.competiteur} adh\xE9rent(s) licenci\xE9(s) comp\xE9titeur(s) ; ${d.competitions.joueursInscrits} joueur(s) diff\xE9rent(s) inscrit(s) \xE0 au moins une comp\xE9tition du calendrier.`),
+        d.competitions.club.length > 0 && h("div", null, h("p", { style: { fontWeight: 700, fontSize: 13, margin: "12px 0 4px" } }, "Comp\xE9titions organis\xE9es au club"), h("ul", { style: { fontSize: 13, margin: 0, paddingLeft: 20 } }, d.competitions.club.map((c, i) => h("li", { key: i }, `${synthFR(c.date)} — ${c.nom}${c.categorie ? " (" + c.categorie + ")" : ""}`)))),
+        m.resultats ? h("div", { style: { margin: "12px 0", whiteSpace: "pre-wrap", fontSize: 13.5 } }, h("b", null, "R\xE9sultats marquants"), h("div", null, m.resultats)) : Box("r\xE9sultats marquants de la saison")),
+      // École et vie du club
+      h("div", { style: sec }, H("L'\xE9cole du billard et la vie du club"),
+        P(`${d.ecole.seances} s\xE9ance(s) de formation enregistr\xE9e(s), ${m.nbEleves || d.ecole.eleves} personne(s) form\xE9e(s).` + (d.ecole.formateurs.length ? ` Formateurs : ${d.ecole.formateurs.join(", ")}.` : "")),
+        !(m.nbEleves || d.ecole.eleves) && Box("nombre d'\xE9l\xE8ves de l'\xE9cole"),
+        d.ecole.horaires.length > 0 && h("ul", { style: { fontSize: 13, margin: "6px 0", paddingLeft: 20 } }, d.ecole.horaires.map((x, i) => h("li", { key: i }, `${x.jour} ${x.debut}h–${x.fin}h — ${x.formateurs || ""}${x.categories && x.categories.length ? " (" + x.categories.join(", ") + ")" : ""}`))),
+        h("p", { style: { fontWeight: 700, margin: "14px 0 0", fontSize: 13 } }, `Occupation des billards : ${d.billards.membres} h r\xE9serv\xE9es par les adh\xE9rents, ${d.billards.cours} h de cours, ${d.billards.evenements} h de comp\xE9titions et tournois`), Bars(d.billards.parMois, "#3D7A5C"),
+        P(`${d.vie.actualites} actualit\xE9(s) publi\xE9e(s) sur le site cette saison.`),
+        d.vie.actionsFaites.length > 0 && h("div", null, h("p", { style: { fontWeight: 700, fontSize: 13, margin: "12px 0 4px" } }, "Actions men\xE9es pour la promotion du club"), h("ul", { style: { fontSize: 13, margin: 0, paddingLeft: 20 } }, d.vie.actionsFaites.map((a, i) => h("li", { key: i }, a.titre + (a.date ? ` (${a.date})` : ""))))),
+        d.vie.actionsFaites.length === 0 && Box("actions men\xE9es dans la saison")),
+      // Projets
+      h("div", { style: sec }, H("Projets et perspectives"),
+        d.projets.map((p, i) => h("div", { key: i, style: { margin: "8px 0" } }, h("div", { style: { fontSize: 13.5, display: "flex", justifyContent: "space-between" } }, h("span", null, p.titre + (p.abandoned ? " (abandonn\xE9)" : "")), h("b", null, p.progress + " %")), h("div", { style: { background: "#e6e0cc", height: 10, borderRadius: 5, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" } }, h("div", { style: { width: p.progress + "%", background: "#B1432F", height: 10, borderRadius: 5, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" } })))),
+        h("p", { style: { fontWeight: 700, fontSize: 13, margin: "16px 0 4px" } }, "Actions \xE0 venir"),
+        m.aVenir ? h("div", { style: { whiteSpace: "pre-wrap", fontSize: 13.5 } }, m.aVenir) : Box("actions \xE0 venir"),
+        h("p", { style: { fontWeight: 700, fontSize: 13, margin: "16px 0 4px" } }, "Objectifs de la saison suivante"),
+        m.objectifs ? h("div", { style: { whiteSpace: "pre-wrap", fontSize: 13.5 } }, m.objectifs) : Box("objectifs chiffr\xE9s"),
+        h("p", { style: { fontWeight: 700, fontSize: 13, margin: "16px 0 4px" } }, "Point financier"),
+        m.finances ? h("div", { style: { whiteSpace: "pre-wrap", fontSize: 13.5 } }, m.finances) : Box("point financier")),
+      h("p", { style: { textAlign: "center", fontSize: 10.5, color: "#777", marginTop: 24 } }, `Billard Club Prayssacois — ${titre} — g\xE9n\xE9r\xE9 le ${synthFR(snap.generatedAt)}`));
+  }
+  function SyntheseSaisonBloc({ adminMode }) {
+    const h = import_react14.createElement;
+    const [index, setIndex] = (0, import_react14.useState)([]);
+    const [view, setView] = (0, import_react14.useState)(null);
+    const [prep, setPrep] = (0, import_react14.useState)(null);
+    const [msg, setMsg] = (0, import_react14.useState)("");
+    const [busy, setBusy] = (0, import_react14.useState)(false);
+    const load = async () => setIndex(await synthGet(SYNTH_INDEX_KEY, []));
+    (0, import_react14.useEffect)(() => { load(); }, []);
+    const save = async (key, val) => { await window.storage.set(key, JSON.stringify(val), true); };
+    const openPrep = async () => {
+      const y = synthDefaultSeason();
+      setBusy(true); setMsg("Calcul des chiffres de la saison…");
+      const drafts = await synthGet(SYNTH_DRAFT_KEY, {});
+      const label = seasonLabelOfStartYear(y);
+      const data = await computeSynthese(y);
+      const manual = drafts[label] || { aVenir: data.vie.actionsAFaire.map((t) => "• " + t).join("\n") };
+      setPrep({ startYear: y, data, manual });
+      setBusy(false); setMsg("");
+    };
+    const changeSeason = async (y) => {
+      setBusy(true);
+      const drafts = await synthGet(SYNTH_DRAFT_KEY, {});
+      const data = await computeSynthese(y);
+      setPrep({ startYear: y, data, manual: drafts[seasonLabelOfStartYear(y)] || { aVenir: data.vie.actionsAFaire.map((t) => "• " + t).join("\n") } });
+      setBusy(false);
+    };
+    const refresh = async () => {
+      setBusy(true);
+      const drafts = await synthGet(SYNTH_DRAFT_KEY, {});
+      drafts[seasonLabelOfStartYear(prep.startYear)] = prep.manual;
+      await save(SYNTH_DRAFT_KEY, drafts);
+      const data = await computeSynthese(prep.startYear);
+      setPrep({ ...prep, data });
+      setBusy(false); setMsg("✓ Aper\xE7u mis \xE0 jour et saisie enregistr\xE9e.");
+    };
+    const archive = async (kind) => {
+      if (kind === "final" && !window.confirm(`Archiver la version D\xC9FINITIVE de la synth\xE8se ${seasonLabelOfStartYear(prep.startYear)} ? Elle remplacera la pr\xE9c\xE9dente version d\xE9finitive de cette saison.`)) return;
+      setBusy(true);
+      const data = await computeSynthese(prep.startYear);
+      const label = seasonLabelOfStartYear(prep.startYear);
+      const today = synthIso(/* @__PURE__ */ new Date());
+      const id = kind === "final" ? `final-${label.replace("/", "-")}` : `etape-${label.replace("/", "-")}-${today}`;
+      const snap = { version: 1, kind, label, startYear: prep.startYear, asOf: kind === "final" ? data.asOf : today, generatedAt: (/* @__PURE__ */ new Date()).toISOString(), data, manual: prep.manual };
+      try {
+        await save("p5:synthese:" + id, snap);
+        const idx = (await synthGet(SYNTH_INDEX_KEY, [])).filter((x) => x.id !== id);
+        idx.push({ id, kind, label, startYear: prep.startYear, date: snap.asOf });
+        await save(SYNTH_INDEX_KEY, idx);
+        setIndex(idx);
+        setMsg(kind === "final" ? "✓ Synth\xE8se d\xE9finitive archiv\xE9e." : `✓ Point d'\xE9tape du ${synthFR(today)} archiv\xE9.`);
+      } catch (e) {
+        setMsg("⚠ Archivage non effectu\xE9 : connexion \xE0 la base impossible.");
+      }
+      setBusy(false);
+    };
+    const openArchive = async (it) => { const s = await synthGet("p5:synthese:" + it.id, null); if (s) setView(s); };
+    const delArchive = async (it) => {
+      if (!window.confirm(`Supprimer d\xE9finitivement ${it.kind === "final" ? "la synth\xE8se " + it.label : "le point d'\xE9tape du " + synthFR(it.date)} ?`)) return;
+      const idx = index.filter((x) => x.id !== it.id);
+      await save(SYNTH_INDEX_KEY, idx);
+      try { await window.storage.delete("p5:synthese:" + it.id, true); } catch (e) {}
+      setIndex(idx);
+    };
+    const seasons = Array.from(new Set(index.map((x) => x.startYear))).sort((a, b) => b - a);
+    const btn = { border: "1px solid #c9a227", background: "#fff", borderRadius: 5, padding: "6px 12px", fontSize: 13, cursor: "pointer" };
+    const btnP = { ...btn, background: "#c9a227", fontWeight: 700 };
+    const Overlay = (children, onClose) => h("div", { className: "synth-overlay", style: { position: "fixed", inset: 0, background: "rgba(10,22,40,0.7)", zIndex: 80, overflow: "auto", padding: 16 } },
+      h("div", { className: "no-print", style: { maxWidth: 820, margin: "0 auto 8px", display: "flex", gap: 8, justifyContent: "flex-end" } },
+        h("button", { style: btnP, onClick: () => window.print() }, "🖨 Imprimer / PDF"), h("button", { style: btn, onClick: onClose }, "Fermer")), children);
+    const fieldTa = (key, label, rows) => h("label", { style: { display: "block", marginBottom: 8, fontSize: 12.5, fontWeight: 600 } }, label, h("textarea", { rows: rows || 3, value: prep.manual[key] || "", onChange: (e) => setPrep({ ...prep, manual: { ...prep.manual, [key]: e.target.value } }), style: { display: "block", width: "100%", boxSizing: "border-box", fontSize: 13, padding: 6, border: "1px solid #C9C2AE", borderRadius: 4, fontWeight: 400 } }));
+    return h("div", { style: { margin: "10px 0 16px", padding: 14, background: "#fdf8f0", border: "1px solid #C9C2AE", borderRadius: 8 }, className: "no-print", "data-testid": "synth-bloc" },
+      h("style", null, "@media print { body * { visibility: hidden !important; } .synth-overlay, .synth-overlay * { visibility: visible !important; } .synth-overlay { position: absolute !important; left: 0; top: 0; width: 100%; background: #fff !important; overflow: visible !important; padding: 0 !important; } .synth-overlay .no-print { display: none !important; } @page { size: A4; margin: 12mm; } }"),
+      h("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } },
+        h("p", { className: "p5-serif", style: { margin: 0, fontWeight: 700, fontSize: 16, flex: 1 } }, "📑 Synth\xE8ses de saison (AG)"),
+        adminMode && h("button", { style: btnP, onClick: openPrep, disabled: busy, "data-testid": "synth-prep" }, "Pr\xE9parer la synth\xE8se de la saison")),
+      msg && h("p", { style: { fontSize: 12.5, margin: "6px 0 0", color: msg.startsWith("⚠") ? "#B1432F" : "#1E5A48" } }, msg),
+      seasons.length === 0 ? h("p", { style: { fontSize: 12.5, color: "#5F5E5A", margin: "8px 0 0" } }, "Aucune synth\xE8se archiv\xE9e pour l'instant.") :
+      seasons.map((y) => {
+        const items = index.filter((x) => x.startYear === y);
+        const fin = items.find((x) => x.kind === "final");
+        const et = items.filter((x) => x.kind === "etape").sort((a, b) => b.date.localeCompare(a.date));
+        return h("div", { key: y, style: { marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+          fin ? h("span", null, h("button", { style: { ...btnP }, onClick: () => openArchive(fin), "data-testid": "synth-open-final" }, `Saison ${fin.label.replace("/", "-")} → consulter`), adminMode && h("button", { style: { ...btn, marginLeft: 4 }, onClick: () => delArchive(fin), title: "Supprimer" }, "✕")) : h("span", { style: { fontSize: 12.5, fontWeight: 700 } }, `Saison ${seasonLabelOfStartYear(y)} (pas encore de synth\xE8se d\xE9finitive)`),
+          et.map((x) => h("span", { key: x.id }, h("button", { style: btn, onClick: () => openArchive(x) }, `Point d'\xE9tape au ${synthFR(x.date)}`), adminMode && h("button", { style: { ...btn, marginLeft: 4 }, onClick: () => delArchive(x), title: "Supprimer" }, "✕"))));
+      }),
+      view && Overlay(h(SyntheseDoc, { snap: view, mode: view.kind }), () => setView(null)),
+      prep && Overlay(h("div", { style: { maxWidth: 820, margin: "0 auto" } },
+        h("div", { className: "no-print", style: { background: "#fff8e1", border: "2px solid #c9a227", borderRadius: 8, padding: 14, marginBottom: 10 } },
+          h("div", { style: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 8 } },
+            h("b", null, "Pr\xE9paration de la synth\xE8se"),
+            h("select", { value: prep.startYear, onChange: (e) => changeSeason(Number(e.target.value)), style: { padding: 4 }, "aria-label": "Saison" }, Array.from({ length: currentSeasonStartYear() - EVOLUTION_FIRST_YEAR + 1 }, (_, i) => currentSeasonStartYear() - i).map((y) => h("option", { key: y, value: y }, "Saison " + seasonLabelOfStartYear(y)))),
+            busy && h("span", { style: { fontSize: 12 } }, "Calcul en cours…")),
+          h("label", { style: { display: "block", marginBottom: 8, fontSize: 12.5, fontWeight: 600 } }, "Date de l'assembl\xE9e g\xE9n\xE9rale ", h("input", { type: "date", value: prep.manual.dateAG || "", onChange: (e) => setPrep({ ...prep, manual: { ...prep.manual, dateAG: e.target.value } }) })),
+          h("label", { style: { display: "block", marginBottom: 8, fontSize: 12.5, fontWeight: 600 } }, "Nombre d'\xE9l\xE8ves de l'\xE9cole (laisser vide = calcul\xE9 d'apr\xE8s les s\xE9ances) ", h("input", { type: "number", min: 0, value: prep.manual.nbEleves || "", onChange: (e) => setPrep({ ...prep, manual: { ...prep.manual, nbEleves: Number(e.target.value) || 0 } }), style: { width: 70 } })),
+          fieldTa("mot", "Mot du pr\xE9sident", 4), fieldTa("resultats", "R\xE9sultats marquants de la saison", 4), fieldTa("aVenir", "Actions \xE0 venir", 4), fieldTa("objectifs", "Objectifs de la saison suivante", 3), fieldTa("finances", "Point financier", 3),
+          h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+            h("button", { style: btnP, onClick: refresh, disabled: busy, "data-testid": "synth-refresh" }, "Mettre \xE0 jour l'aper\xE7u"),
+            h("button", { style: btn, onClick: () => archive("etape"), disabled: busy, "data-testid": "synth-etape" }, "Archiver comme point d'\xE9tape"),
+            h("button", { style: { ...btn, background: "#1E5A48", color: "#fff", fontWeight: 700 }, onClick: () => archive("final"), disabled: busy, "data-testid": "synth-final" }, "✔ Archiver la version d\xE9finitive")),
+          msg && h("p", { style: { fontSize: 12.5, margin: "8px 0 0" } }, msg)),
+        h(SyntheseDoc, { snap: { label: seasonLabelOfStartYear(prep.startYear), asOf: prep.data.asOf, generatedAt: prep.data.generatedAt, data: prep.data, manual: prep.manual }, mode: "apercu" })), () => setPrep(null)));
+  }
   var styles13 = {
     page: { minHeight: "100vh", background: "radial-gradient(ellipse at 50% 40%, #0096d6 0%, #007BB5 35%, #005a85 65%, #003a57 100%)", padding: 14 },
     shell: { maxWidth: 1180, margin: "0 auto", background: "transparent", borderRadius: 10, overflow: "hidden" },
