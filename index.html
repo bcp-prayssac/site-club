@@ -4,7 +4,7 @@
 <meta name="description" content="Site officiel du Billard Club Prayssacois (Lot) : présentation du club, écoles de billard, compétitions, tournois internes, réservation des tables et espace réservé aux adhérents.">
 <title>Billard Club Prayssacois</title><style>html,body,#root { margin:0; padding:0; height:100%; }</style></head>
 <body><div id="root"></div>
-<script>window.__SITE_BUILD_DATE__="15/11/2026 (synthèse)";</script>
+<script>window.__SITE_BUILD_DATE__="29/11/2026";</script>
 <script>(() => {
   var __create = Object.create;
   var __defProp = Object.defineProperty;
@@ -18184,6 +18184,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
             ] })
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(SeancesFormation, { adminMode, formateurNames: formateurs.map((f) => f.nom).filter(Boolean) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(PortailFormation, { adminMode }),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { style: styles5.card, children: [
             /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { style: styles5.cardHeadRow, children: [
               /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "p4-serif", style: styles5.cardTitle, children: "Formations propos\xE9es par la F\xE9d\xE9ration et la Ligue" }),
@@ -18438,6 +18439,124 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
             synth("Par cat\xE9gorie", groupBy((s) => s.categorie)),
             synth("Par mois", Object.entries(parMois).sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => [`${MOIS[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`, v])))),
         h("p", { style: { fontSize: 11.5, color: "#5F5E5A", margin: "8px 0 0" } }, "Les visiteurs ne voient que les deux totaux ci-dessus. Le d\xE9tail et la synth\xE8se ne sont visibles qu'en mode administrateur ou formateur.")));
+  }
+  function portailNormalizeUrl(u) {
+    let s = (u || "").trim();
+    if (!s) return "";
+    if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+    const m = /^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i.exec(s);
+    if (m) return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3].split("?")[0]}`;
+    const d = /^https?:\/\/drive\.google\.com\/file\/d\/([^/]+)/i.exec(s);
+    if (d) return `https://drive.google.com/uc?export=download&id=${d[1]}`;
+    return s;
+  }
+  function PortailFormation({ adminMode }) {
+    const h = import_react6.createElement;
+    const [data, setData] = (0, import_react6.useState)({ folders: [], links: [] });
+    const [loaded, setLoaded] = (0, import_react6.useState)(false);
+    const [msg, setMsg] = (0, import_react6.useState)("");
+    const [open, setOpen] = (0, import_react6.useState)({});
+    const [q, setQ] = (0, import_react6.useState)("");
+    const [viewer, setViewer] = (0, import_react6.useState)(null);
+    const [form, setForm] = (0, import_react6.useState)({ titre: "", url: "", folder: "" });
+    const [newFolder, setNewFolder] = (0, import_react6.useState)("");
+    (0, import_react6.useEffect)(() => {
+      if (!adminMode || loaded) return;
+      (async () => {
+        try {
+          const r = await window.storage.get("p4:portail", true);
+          const d = r && r.value ? JSON.parse(r.value) : { folders: [], links: [] };
+          setData({ folders: d.folders || [], links: d.links || [] });
+          setLoaded(true);
+        } catch (e) {
+          setMsg("⚠ Impossible de charger le portail (connexion). Modifications bloqu\xE9es.");
+        }
+      })();
+    }, [adminMode]);
+    if (!adminMode) return null;
+    const persist = (next) => {
+      if (!loaded) { setMsg("⚠ Donn\xE9es non charg\xE9es : rechargez la page."); return; }
+      setData(next);
+      window.storage.set("p4:portail", JSON.stringify(next), true).then(() => setMsg("✓ Enregistr\xE9"), () => setMsg("⚠ Enregistrement non effectu\xE9 (voir bandeau rouge)"));
+    };
+    const coll = (a, b) => a.localeCompare(b, "fr");
+    const folders = data.folders.slice().sort((a, b) => coll(a.nom, b.nom));
+    const matches = (l) => !q.trim() || (l.titre + " " + l.url).toLowerCase().includes(q.trim().toLowerCase());
+    const addFolder = () => {
+      const nom = newFolder.trim();
+      if (!nom || data.folders.some((f) => f.nom.toLowerCase() === nom.toLowerCase())) return;
+      persist({ ...data, folders: [...data.folders, { id: `f${Date.now()}`, nom }] });
+      setNewFolder("");
+    };
+    const renameFolder = (f, nom) => {
+      nom = nom.trim();
+      if (!nom || nom === f.nom) return;
+      persist({ ...data, folders: data.folders.map((x) => x.id === f.id ? { ...x, nom } : x) });
+    };
+    const delFolder = (f) => {
+      const n = data.links.filter((l) => l.folder === f.id).length;
+      if (!window.confirm(n ? `Supprimer le dossier \xAB ${f.nom} \xBB ? Ses ${n} lien(s) passeront dans \xAB Sans dossier \xBB.` : `Supprimer le dossier \xAB ${f.nom} \xBB ?`)) return;
+      persist({ folders: data.folders.filter((x) => x.id !== f.id), links: data.links.map((l) => l.folder === f.id ? { ...l, folder: "" } : l) });
+    };
+    const addLink = () => {
+      const url = portailNormalizeUrl(form.url);
+      if (!url) { setMsg("⚠ Collez d'abord l'adresse du PDF."); return; }
+      const titre = form.titre.trim() || decodeURIComponent(url.split("/").pop().split("?")[0] || "Document").replace(/\.pdf$/i, "");
+      persist({ ...data, links: [...data.links, { id: `l${Date.now()}`, titre, url, folder: form.folder }] });
+      setForm({ titre: "", url: "", folder: form.folder });
+    };
+    const updLink = (id, patch) => persist({ ...data, links: data.links.map((l) => l.id === id ? { ...l, ...patch } : l) });
+    const delLink = (id) => { if (window.confirm("Supprimer ce lien ?")) persist({ ...data, links: data.links.filter((l) => l.id !== id) }); };
+    const viewerUrl = (u) => `https://docs.google.com/viewer?embedded=true&url=${encodeURIComponent(u)}`;
+    const inp = { fontSize: 12.5, padding: "5px 7px", border: "1px solid #C9C2AE", borderRadius: 4 };
+    const btn = { border: "1px solid #C9C2AE", background: "#fff", borderRadius: 4, padding: "4px 9px", fontSize: 12, cursor: "pointer" };
+    const btnP = { ...btn, background: "#c9a227", border: "1px solid #a07b10", fontWeight: 700 };
+    const LinkRow = (l) => h("div", { key: l.id, style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", padding: "5px 0", borderBottom: "1px dotted #C9C2AE" }, "data-testid": "portail-link" },
+      h("span", { style: { fontSize: 15 } }, "📄"),
+      h("input", { defaultValue: l.titre, onBlur: (e) => { const v = e.target.value.trim(); if (v && v !== l.titre) updLink(l.id, { titre: v }); }, style: { ...inp, flex: "1 1 200px", fontWeight: 600 }, "aria-label": "Titre" }),
+      h("button", { style: btnP, onClick: () => setViewer(l), "data-testid": "portail-view" }, "Afficher"),
+      h("a", { href: l.url, target: "_blank", rel: "noreferrer", style: { ...btn, textDecoration: "none", color: "inherit" } }, "Nouvel onglet"),
+      h("select", { value: l.folder, onChange: (e) => updLink(l.id, { folder: e.target.value }), style: { ...inp, maxWidth: 150 }, "aria-label": "Dossier" }, h("option", { value: "" }, "Sans dossier"), folders.map((f) => h("option", { key: f.id, value: f.id }, f.nom))),
+      h("button", { style: btn, onClick: () => delLink(l.id), title: "Supprimer ce lien" }, "✕"));
+    const rootLinks = data.links.filter((l) => !l.folder && matches(l)).sort((a, b) => coll(a.titre, b.titre));
+    return h("div", { style: { background: "#fdf8f0", border: "2px solid #c9a227", borderRadius: 8, padding: 16, margin: "14px 0" }, "data-testid": "portail-card", className: "no-print" },
+      h("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 } },
+        h("p", { className: "p4-serif", style: { margin: 0, fontSize: 18, fontWeight: 700, color: "#0a1628", flex: 1 } }, "🔒 Portail formation"),
+        h("span", { style: { fontSize: 11.5, background: "#0a1628", color: "#c9a227", padding: "2px 8px", borderRadius: 10 } }, "Acc\xE8s administrateurs et formateurs"),
+        h("input", { value: q, onChange: (e) => setQ(e.target.value), placeholder: "Rechercher…", style: { ...inp, width: 150 }, "aria-label": "Rechercher" })),
+      h("p", { style: { fontSize: 12, color: "#5F5E5A", margin: "0 0 10px" } }, "Biblioth\xE8que de liens vers des PDF (supports de formation, fiches, r\xE8glements…). Les fichiers sont h\xE9berg\xE9s ailleurs (par exemple sur GitHub) : ici on ne garde que le lien."),
+      msg && h("p", { style: { fontSize: 12, margin: "0 0 6px", color: msg.startsWith("⚠") ? "#B1432F" : "#1E5A48" } }, msg),
+      h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", padding: 8, background: "#fff", border: "1px solid #C9C2AE", borderRadius: 6, marginBottom: 10 } },
+        h("input", { value: form.titre, onChange: (e) => setForm({ ...form, titre: e.target.value }), placeholder: "Titre du document", style: { ...inp, flex: "1 1 160px" }, "data-testid": "portail-titre" }),
+        h("input", { value: form.url, onChange: (e) => setForm({ ...form, url: e.target.value }), placeholder: "Adresse (lien) du PDF", style: { ...inp, flex: "2 1 240px" }, "data-testid": "portail-url" }),
+        h("select", { value: form.folder, onChange: (e) => setForm({ ...form, folder: e.target.value }), style: inp, "aria-label": "Dossier du nouveau lien" }, h("option", { value: "" }, "Sans dossier"), folders.map((f) => h("option", { key: f.id, value: f.id }, f.nom))),
+        h("button", { style: btnP, onClick: addLink, "data-testid": "portail-add" }, "+ Ajouter le lien")),
+      h("div", { style: { display: "flex", gap: 6, marginBottom: 10 } },
+        h("input", { value: newFolder, onChange: (e) => setNewFolder(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") addFolder(); }, placeholder: "Nouveau dossier…", style: { ...inp, width: 200 }, "data-testid": "portail-newfolder" }),
+        h("button", { style: btn, onClick: addFolder, "data-testid": "portail-addfolder" }, "📁 Cr\xE9er le dossier")),
+      folders.map((f) => {
+        const links = data.links.filter((l) => l.folder === f.id && matches(l)).sort((a, b) => coll(a.titre, b.titre));
+        const isOpen = q.trim() ? links.length > 0 : open[f.id] !== false;
+        if (q.trim() && links.length === 0) return null;
+        return h("div", { key: f.id, style: { border: "1px solid #C9C2AE", borderRadius: 6, marginBottom: 8, background: "#fff" }, "data-testid": "portail-folder" },
+          h("div", { style: { display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", background: "#f3ecd8", borderRadius: "6px 6px 0 0" } },
+            h("button", { style: { ...btn, border: "none", background: "transparent", fontSize: 14 }, onClick: () => setOpen({ ...open, [f.id]: !isOpen }), "aria-label": "Plier / d\xE9plier" }, isOpen ? "▾" : "▸"),
+            h("span", null, "📁"),
+            h("input", { defaultValue: f.nom, onBlur: (e) => renameFolder(f, e.target.value), onKeyDown: (e) => { if (e.key === "Enter") e.target.blur(); }, style: { ...inp, fontWeight: 700, flex: 1, maxWidth: 280, background: "transparent" }, "aria-label": "Nom du dossier" }),
+            h("span", { style: { fontSize: 12, color: "#5F5E5A" } }, `${data.links.filter((l) => l.folder === f.id).length} lien(s)`),
+            h("button", { style: btn, onClick: () => delFolder(f), title: "Supprimer le dossier" }, "✕")),
+          isOpen && h("div", { style: { padding: "2px 10px 6px" } }, links.length ? links.map(LinkRow) : h("p", { style: { fontSize: 12, color: "#8a8368", margin: "6px 0" } }, "Dossier vide : ajoutez un lien en choisissant ce dossier ci-dessus.")));
+      }),
+      (rootLinks.length > 0 || folders.length === 0) && h("div", { style: { border: "1px solid #C9C2AE", borderRadius: 6, background: "#fff", padding: "6px 10px" } },
+        h("p", { style: { margin: "0 0 2px", fontWeight: 700, fontSize: 13 } }, "Sans dossier"),
+        rootLinks.length ? rootLinks.map(LinkRow) : h("p", { style: { fontSize: 12, color: "#8a8368", margin: "4px 0" } }, "Aucun lien pour l'instant.")),
+      viewer && h("div", { style: { position: "fixed", inset: 0, background: "rgba(10,22,40,0.75)", zIndex: 90, display: "flex", flexDirection: "column", padding: 12 } },
+        h("div", { style: { display: "flex", gap: 8, alignItems: "center", marginBottom: 8 } },
+          h("b", { style: { color: "#fff", flex: 1 } }, viewer.titre),
+          h("a", { href: viewer.url, target: "_blank", rel: "noreferrer", style: { ...btnP, textDecoration: "none", color: "#0a1628" } }, "Ouvrir dans un nouvel onglet"),
+          h("button", { style: btn, onClick: () => setViewer(null) }, "Fermer")),
+        h("iframe", { src: viewerUrl(viewer.url), title: viewer.titre, style: { flex: 1, border: 0, background: "#fff", borderRadius: 6 } }),
+        h("p", { style: { color: "#f0e2a8", fontSize: 12, margin: "6px 0 0" } }, "Si le document ne s'affiche pas ici, utilisez \xAB Ouvrir dans un nouvel onglet \xBB.")));
   }
   var styles5 = {
     page: { minHeight: "100vh", background: "radial-gradient(ellipse at 50% 40%, #0096d6 0%, #007BB5 35%, #005a85 65%, #003a57 100%)", padding: 14 },
