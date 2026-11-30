@@ -4,7 +4,7 @@
 <meta name="description" content="Site officiel du Billard Club Prayssacois (Lot) : présentation du club, écoles de billard, compétitions, tournois internes, réservation des tables et espace réservé aux adhérents.">
 <title>Billard Club Prayssacois</title><style>html,body,#root { margin:0; padding:0; height:100%; }</style></head>
 <body><div id="root"></div>
-<script>window.__SITE_BUILD_DATE__="29/11/2026";</script>
+<script>window.__SITE_BUILD_DATE__="30/11/2026 (i)";</script>
 <script>(() => {
   var __create = Object.create;
   var __defProp = Object.defineProperty;
@@ -14078,7 +14078,7 @@
                   n.__idx
                 ))
               ] }, g.key));
-              return adminMode ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: styles.newsTrack, children: renderGroups(true) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: visibleNews.length > 2 ? "acc-news-track" : "", style: styles.newsTrack, children: [
+              return adminMode ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: styles.newsTrack, children: renderGroups(true) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: visibleNews.length > 2 ? "acc-news-track" : "", style: visibleNews.length > 2 ? { ...styles.newsTrack, animationDuration: `${Math.max(55, visibleNews.length * 20)}s` } : styles.newsTrack, children: [
                 renderGroups(false),
                 visibleNews.length > 2 && renderGroups(false)
               ] });
@@ -16021,7 +16021,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
       !editable && photos.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { style: styles3.emptyNote, children: "Aucune photo ou sch\xE9ma pour l'instant." })
     ] });
   }
-  function GameModal({ type, data, adminMode, onChange, onClose }) {
+  function GameModal({ type, data, adminMode, onChange, onClose, onRename, onDelete }) {
     const [tab, setTab] = (0, import_react4.useState)("simplifiees");
     const TABS = [
       { id: "simplifiees", label: "R\xE8gles simplifi\xE9es" },
@@ -16032,9 +16032,12 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
       /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { style: styles3.modalHead, children: [
         /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(GameIcon, { type }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { className: "p2-serif", style: styles3.modalTitle, children: type.label })
+          adminMode && onRename ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("input", { defaultValue: type.label, onBlur: (e) => onRename(e.target.value), "aria-label": "Nom du mode de jeu", style: { fontWeight: 700, fontSize: 16, width: 240 } }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { className: "p2-serif", style: styles3.modalTitle, children: type.label })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { style: styles3.btnGhostSmall, onClick: onClose, children: "Fermer" })
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { style: { display: "flex", gap: 6 }, children: [
+          adminMode && onDelete && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { style: { ...styles3.btnGhostSmall, color: "#B1432F" }, onClick: onDelete, "data-testid": "del-game", children: "Supprimer ce mode" }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { style: styles3.btnGhostSmall, onClick: onClose, children: "Fermer" })
+        ] })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { style: styles3.tabBar, children: TABS.map((t) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
         "button",
@@ -16221,13 +16224,49 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
     const [menuOpen, setMenuOpen] = (0, import_react4.useState)(false);
     const [status, setStatus] = (0, import_react4.useState)("");
     const menuRef = (0, import_react4.useRef)(null);
+    const [extraGames, setExtraGames] = (0, import_react4.useState)([]);
+    const MAX_GAMES = 12;
+    const allTypes = [...GAME_TYPES, ...extraGames];
+    const EXTRA_COLORS = [["#7B5EA7", "#5A4380"], ["#0a5c85", "#073f5c"], ["#6B4226", "#47290f"], ["#3D7A5C", "#215239"], ["#c9a227", "#A97A22"], ["#B1432F", "#7E2C1C"]];
+    const saveExtras = (list) => {
+      setExtraGames(list);
+      saveJSON3("p2:extragames", list);
+    };
+    const addGame = () => {
+      if (allTypes.length >= MAX_GAMES) return;
+      const nom = window.prompt("Nom du nouveau mode de jeu :");
+      if (!nom || !nom.trim()) return;
+      const [color, border] = EXTRA_COLORS[extraGames.length % EXTRA_COLORS.length];
+      const t = { id: `x${Date.now()}`, label: nom.trim(), color, border, icon: "ball", extra: true };
+      saveExtras([...extraGames, t]);
+      setGames((prev) => ({ ...prev, [t.id]: { ...EMPTY_GAME_DATA } }));
+      setOpenGameId(t.id);
+    };
+    const renameGame = (id, label) => {
+      if (!label.trim()) return;
+      saveExtras(extraGames.map((t) => t.id === id ? { ...t, label: label.trim() } : t));
+    };
+    const deleteGame = (id) => {
+      const t = extraGames.find((x) => x.id === id);
+      if (!t || !window.confirm(`Supprimer le mode de jeu \xAB ${t.label} \xBB et tout son contenu (r\xE8gles, photos, vid\xE9os) ?`)) return;
+      saveExtras(extraGames.filter((x) => x.id !== id));
+      setGames((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        saveJSON3("p2:games", next);
+        return next;
+      });
+      setOpenGameId(null);
+    };
     (0, import_react4.useEffect)(() => {
       (async () => {
         setLogos(await loadJSON4("home:logos", DEFAULT_LOGOS3));
         setSocial(await loadJSON4("home:social", DEFAULT_SOCIAL3));
         const g = await loadJSON4("p2:games", {});
+        const ex = await loadJSON4("p2:extragames", []);
+        setExtraGames(ex);
         const merged = {};
-        GAME_TYPES.forEach((t) => {
+        [...GAME_TYPES, ...ex].forEach((t) => {
           merged[t.id] = { ...EMPTY_GAME_DATA, ...g[t.id] || {} };
         });
         setGames(merged);
@@ -16252,7 +16291,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
         return next;
       });
     };
-    const openType = GAME_TYPES.find((t) => t.id === openGameId);
+    const openType = allTypes.find((t) => t.id === openGameId);
     return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { style: styles3.page, children: [
       /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("style", { children: `
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Raleway:wght@300;400;500;600&display=swap');
@@ -16364,11 +16403,15 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
         /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { style: styles3.body, children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { className: "p2-serif", style: styles3.pageTitle, children: "Les types de jeux" }),
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { style: styles3.pageIntro, children: "Cliquez sur un type de jeu pour consulter ses r\xE8gles simplifi\xE9es et les r\xE8gles officielles de la FFB, avec photos et sch\xE9mas." }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { style: styles3.gameGrid, children: GAME_TYPES.map((t) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { className: "p2-game-card", style: styles3.gameCard, onClick: () => setOpenGameId(t.id), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { style: styles3.gameGrid, children: [...allTypes.map((t) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { className: "p2-game-card", style: styles3.gameCard, onClick: () => setOpenGameId(t.id), children: [
             /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(GameIcon, { type: t }),
             /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "p2-serif", style: styles3.gameLabel, children: t.label }),
             /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: styles3.gameHint, children: "Voir les r\xE8gles \u2192" })
-          ] }, t.id)) })
+          ] }, t.id)), adminMode && allTypes.length < MAX_GAMES && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { className: "p2-game-card no-print", "data-testid": "add-game", style: { ...styles3.gameCard, borderStyle: "dashed", background: "transparent" }, onClick: addGame, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: { fontSize: 30, lineHeight: 1 }, children: "+" }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "p2-serif", style: styles3.gameLabel, children: "Ajouter un mode de jeu" }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: styles3.gameHint, children: `${allTypes.length} / ${MAX_GAMES}` })
+          ] })] })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { style: styles3.footer, children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: styles3.footerLabel, children: "Suivez le club :" }),
@@ -16386,6 +16429,8 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
             data: games[openType.id] || EMPTY_GAME_DATA,
             adminMode,
             onChange: (patch) => updateGame(openType.id, patch),
+            onRename: openType.extra ? (l) => renameGame(openType.id, l) : null,
+            onDelete: openType.extra ? () => deleteGame(openType.id) : null,
             onClose: () => setOpenGameId(null)
           }
         )
@@ -16819,7 +16864,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
         return next;
       });
     };
-    const addChampion = () => updateHistoire({ champions: [...histoire.champions, { name: "Nom Pr\xE9nom", bio: "", photoUrl: "" }] });
+    const addChampion = () => updateHistoire({ champions: [...histoire.champions, { name: "Nom Pr\xE9nom", bio: "", photoUrl: "", video: "" }] });
     const updateChampion = (idx, patch) => {
       const next = histoire.champions.map((c, i) => i === idx ? { ...c, ...patch } : c);
       updateHistoire({ champions: next });
@@ -16942,7 +16987,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
           /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { className: "p3-serif", style: styles4.pageTitle, children: "Les instances et r\xE8glements" }),
           /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { style: styles4.tabRow, className: "no-print", children: [
             /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { style: { ...styles4.tabBtnBig, ...tab === "A" ? styles4.tabBtnBigActive : {} }, onClick: () => setTab("A"), children: "A \xB7 FFB, Ligue, District" }),
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { style: { ...styles4.tabBtnBig, ...tab === "B" ? styles4.tabBtnBigActive : {} }, onClick: () => setTab("B"), children: "B \xB7 Codes sportifs" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { style: { ...styles4.tabBtnBig, ...tab === "B" ? styles4.tabBtnBigActive : {} }, onClick: () => setTab("B"), children: "B \xB7 Codes sportifs et Chartes officielles" }),
             /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { style: { ...styles4.tabBtnBig, ...tab === "C" ? styles4.tabBtnBigActive : {} }, onClick: () => setTab("C"), children: "C \xB7 Histoire du billard" })
           ] }),
           tab === "A" && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { style: { display: "flex", flexDirection: "column", gap: 14 }, children: INSTANCE_KEYS.map((k) => {
@@ -17019,7 +17064,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
           tab === "B" && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 14 }, children: [
             /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { style: styles4.card, children: [
               /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { style: styles4.cardHeadRow, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { className: "p3-serif", style: styles4.cardTitle, children: "Codes sportifs" }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { className: "p3-serif", style: styles4.cardTitle, children: "Codes sportifs et Chartes officielles" }),
                 adminMode && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { style: styles4.miniAdd, onClick: addCodeExtra, children: "+ Ajouter un code sportif" })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { style: styles4.docGrid, children: [
@@ -17058,10 +17103,13 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
                     /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("input", { value: c.name, onChange: (e) => updateChampion(i, { name: e.target.value }), style: { textAlign: "center" } }),
                     /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("textarea", { value: c.bio, onChange: (e) => updateChampion(i, { bio: e.target.value }), rows: 3, placeholder: "R\xE9sultats, palmar\xE8s\u2026" }),
                     /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(PhotoGallery3, { photos: c.photoUrl ? [c.photoUrl] : [], editable: true, onChange: (v) => updateChampion(i, { photoUrl: v[v.length - 1] || "" }) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("input", { value: c.video || "", onChange: (e) => updateChampion(i, { video: e.target.value }), placeholder: "Lien vid\xE9o YouTube (facultatif)", "aria-label": "Lien vid\xE9o YouTube", "data-testid": "champion-video" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(ChampionVideo, { url: c.video }),
                     /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { style: styles4.removePersonBtn, onClick: () => removeChampion(i), children: "Supprimer" })
                   ] }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { style: styles4.personName, children: c.name }),
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { style: styles4.personBio, children: c.bio })
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { style: styles4.personBio, children: c.bio }),
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(ChampionVideo, { url: c.video })
                   ] })
                 ] }, i)),
                 histoire.champions.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { style: styles4.emptyNote, children: "Aucun champion r\xE9f\xE9renc\xE9 pour l'instant." })
@@ -17523,6 +17571,13 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
         ]
       }
     );
+  }
+  function ChampionVideo({ url }) {
+    const v = (url || "").trim();
+    if (!v) return null;
+    const yt = v.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([\w-]{6,})/);
+    if (yt) return import_react5.createElement("div", { style: { position: "relative", width: "100%", paddingTop: "56.25%", margin: "6px 0", borderRadius: 6, overflow: "hidden", background: "#000" }, "data-testid": "champion-yt" }, import_react5.createElement("iframe", { src: `https://www.youtube.com/embed/${yt[1]}`, title: "Vid\xE9o du champion", allowFullScreen: true, style: { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 } }));
+    return import_react5.createElement("a", { href: /^https?:\/\//i.test(v) ? v : "https://" + v, target: "_blank", rel: "noreferrer", style: { fontSize: 12.5 } }, "\u25B6 Voir la vid\xE9o");
   }
   function VideoEmbed({ url }) {
     if (!url) return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { style: styles5.emptyNote, children: "Aucune vid\xE9o pour l'instant." });
@@ -18446,9 +18501,15 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
     if (!/^https?:\/\//i.test(s)) s = "https://" + s;
     const m = /^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i.exec(s);
     if (m) return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3].split("?")[0]}`;
-    const d = /^https?:\/\/drive\.google\.com\/file\/d\/([^/]+)/i.exec(s);
-    if (d) return `https://drive.google.com/uc?export=download&id=${d[1]}`;
+    const d = portailDriveId(s);
+    if (d) return `https://drive.google.com/file/d/${d}/view`;
     return s;
+  }
+  function portailDriveId(u) {
+    const a = /drive\.google\.com\/file\/d\/([^/?#]+)/i.exec(u || "");
+    if (a) return a[1];
+    const b = /drive\.google\.com\/(?:uc|open)\?(?:[^#]*&)?id=([^&#]+)/i.exec(u || "");
+    return b ? b[1] : null;
   }
   function PortailFormation({ adminMode }) {
     const h = import_react6.createElement;
@@ -18461,7 +18522,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
     const [form, setForm] = (0, import_react6.useState)({ titre: "", url: "", folder: "" });
     const [newFolder, setNewFolder] = (0, import_react6.useState)("");
     (0, import_react6.useEffect)(() => {
-      if (!adminMode || loaded) return;
+      if (loaded) return;
       (async () => {
         try {
           const r = await window.storage.get("p4:portail", true);
@@ -18473,8 +18534,8 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
         }
       })();
     }, [adminMode]);
-    if (!adminMode) return null;
     const persist = (next) => {
+      if (!adminMode) return;
       if (!loaded) { setMsg("⚠ Donn\xE9es non charg\xE9es : rechargez la page."); return; }
       setData(next);
       window.storage.set("p4:portail", JSON.stringify(next), true).then(() => setMsg("✓ Enregistr\xE9"), () => setMsg("⚠ Enregistrement non effectu\xE9 (voir bandeau rouge)"));
@@ -18507,56 +18568,57 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
     };
     const updLink = (id, patch) => persist({ ...data, links: data.links.map((l) => l.id === id ? { ...l, ...patch } : l) });
     const delLink = (id) => { if (window.confirm("Supprimer ce lien ?")) persist({ ...data, links: data.links.filter((l) => l.id !== id) }); };
-    const viewerUrl = (u) => `https://docs.google.com/viewer?embedded=true&url=${encodeURIComponent(u)}`;
+    const viewerUrl = (u) => portailDriveId(u) ? `https://drive.google.com/file/d/${portailDriveId(u)}/preview` : `https://docs.google.com/viewer?embedded=true&url=${encodeURIComponent(u)}`;
+    const openUrl = (u) => portailDriveId(u) ? `https://drive.google.com/file/d/${portailDriveId(u)}/view` : u;
     const inp = { fontSize: 12.5, padding: "5px 7px", border: "1px solid #C9C2AE", borderRadius: 4 };
     const btn = { border: "1px solid #C9C2AE", background: "#fff", borderRadius: 4, padding: "4px 9px", fontSize: 12, cursor: "pointer" };
     const btnP = { ...btn, background: "#c9a227", border: "1px solid #a07b10", fontWeight: 700 };
     const LinkRow = (l) => h("div", { key: l.id, style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", padding: "5px 0", borderBottom: "1px dotted #C9C2AE" }, "data-testid": "portail-link" },
       h("span", { style: { fontSize: 15 } }, "📄"),
-      h("input", { defaultValue: l.titre, onBlur: (e) => { const v = e.target.value.trim(); if (v && v !== l.titre) updLink(l.id, { titre: v }); }, style: { ...inp, flex: "1 1 200px", fontWeight: 600 }, "aria-label": "Titre" }),
+      adminMode ? h("input", { defaultValue: l.titre, onBlur: (e) => { const v = e.target.value.trim(); if (v && v !== l.titre) updLink(l.id, { titre: v }); }, style: { ...inp, flex: "1 1 200px", fontWeight: 600 }, "aria-label": "Titre" }) : h("span", { style: { flex: "1 1 200px", fontWeight: 600, fontSize: 13.5 } }, l.titre),
       h("button", { style: btnP, onClick: () => setViewer(l), "data-testid": "portail-view" }, "Afficher"),
-      h("a", { href: l.url, target: "_blank", rel: "noreferrer", style: { ...btn, textDecoration: "none", color: "inherit" } }, "Nouvel onglet"),
-      h("select", { value: l.folder, onChange: (e) => updLink(l.id, { folder: e.target.value }), style: { ...inp, maxWidth: 150 }, "aria-label": "Dossier" }, h("option", { value: "" }, "Sans dossier"), folders.map((f) => h("option", { key: f.id, value: f.id }, f.nom))),
-      h("button", { style: btn, onClick: () => delLink(l.id), title: "Supprimer ce lien" }, "✕"));
+      h("a", { href: openUrl(l.url), target: "_blank", rel: "noreferrer", style: { ...btn, textDecoration: "none", color: "inherit" } }, "Nouvel onglet"),
+      adminMode && h("select", { value: l.folder, onChange: (e) => updLink(l.id, { folder: e.target.value }), style: { ...inp, maxWidth: 150 }, "aria-label": "Dossier" }, h("option", { value: "" }, "Sans dossier"), folders.map((f) => h("option", { key: f.id, value: f.id }, f.nom))),
+      adminMode && h("button", { style: btn, onClick: () => delLink(l.id), title: "Supprimer ce lien" }, "✕"));
     const rootLinks = data.links.filter((l) => !l.folder && matches(l)).sort((a, b) => coll(a.titre, b.titre));
     return h("div", { style: { background: "#fdf8f0", border: "2px solid #c9a227", borderRadius: 8, padding: 16, margin: "14px 0" }, "data-testid": "portail-card", className: "no-print" },
       h("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 } },
-        h("p", { className: "p4-serif", style: { margin: 0, fontSize: 18, fontWeight: 700, color: "#0a1628", flex: 1 } }, "🔒 Portail formation"),
-        h("span", { style: { fontSize: 11.5, background: "#0a1628", color: "#c9a227", padding: "2px 8px", borderRadius: 10 } }, "Acc\xE8s administrateurs et formateurs"),
+        h("p", { className: "p4-serif", style: { margin: 0, fontSize: 18, fontWeight: 700, color: "#0a1628", flex: 1 } }, "📚 Portail formation"),
+        adminMode && h("span", { style: { fontSize: 11.5, background: "#0a1628", color: "#c9a227", padding: "2px 8px", borderRadius: 10 } }, "Modification activ\xE9e"),
         h("input", { value: q, onChange: (e) => setQ(e.target.value), placeholder: "Rechercher…", style: { ...inp, width: 150 }, "aria-label": "Rechercher" })),
-      h("p", { style: { fontSize: 12, color: "#5F5E5A", margin: "0 0 10px" } }, "Biblioth\xE8que de liens vers des PDF (supports de formation, fiches, r\xE8glements…). Les fichiers sont h\xE9berg\xE9s ailleurs (par exemple sur GitHub) : ici on ne garde que le lien."),
+      h("p", { style: { fontSize: 12, color: "#5F5E5A", margin: "0 0 10px" } }, "Biblioth\xE8que de liens vers des PDF (supports de formation, fiches, r\xE8glements…). Cliquez sur un dossier pour voir ses documents."),
       msg && h("p", { style: { fontSize: 12, margin: "0 0 6px", color: msg.startsWith("⚠") ? "#B1432F" : "#1E5A48" } }, msg),
-      h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", padding: 8, background: "#fff", border: "1px solid #C9C2AE", borderRadius: 6, marginBottom: 10 } },
+      adminMode && h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", padding: 8, background: "#fff", border: "1px solid #C9C2AE", borderRadius: 6, marginBottom: 10 } },
         h("input", { value: form.titre, onChange: (e) => setForm({ ...form, titre: e.target.value }), placeholder: "Titre du document", style: { ...inp, flex: "1 1 160px" }, "data-testid": "portail-titre" }),
         h("input", { value: form.url, onChange: (e) => setForm({ ...form, url: e.target.value }), placeholder: "Adresse (lien) du PDF", style: { ...inp, flex: "2 1 240px" }, "data-testid": "portail-url" }),
         h("select", { value: form.folder, onChange: (e) => setForm({ ...form, folder: e.target.value }), style: inp, "aria-label": "Dossier du nouveau lien" }, h("option", { value: "" }, "Sans dossier"), folders.map((f) => h("option", { key: f.id, value: f.id }, f.nom))),
         h("button", { style: btnP, onClick: addLink, "data-testid": "portail-add" }, "+ Ajouter le lien")),
-      h("div", { style: { display: "flex", gap: 6, marginBottom: 10 } },
+      adminMode && h("div", { style: { display: "flex", gap: 6, marginBottom: 10 } },
         h("input", { value: newFolder, onChange: (e) => setNewFolder(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") addFolder(); }, placeholder: "Nouveau dossier…", style: { ...inp, width: 200 }, "data-testid": "portail-newfolder" }),
         h("button", { style: btn, onClick: addFolder, "data-testid": "portail-addfolder" }, "📁 Cr\xE9er le dossier")),
       folders.map((f) => {
         const links = data.links.filter((l) => l.folder === f.id && matches(l)).sort((a, b) => coll(a.titre, b.titre));
-        const isOpen = q.trim() ? links.length > 0 : open[f.id] !== false;
+        const isOpen = q.trim() ? links.length > 0 : (adminMode ? open[f.id] !== false : open[f.id] === true);
         if (q.trim() && links.length === 0) return null;
         return h("div", { key: f.id, style: { border: "1px solid #C9C2AE", borderRadius: 6, marginBottom: 8, background: "#fff" }, "data-testid": "portail-folder" },
           h("div", { style: { display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", background: "#f3ecd8", borderRadius: "6px 6px 0 0" } },
             h("button", { style: { ...btn, border: "none", background: "transparent", fontSize: 14 }, onClick: () => setOpen({ ...open, [f.id]: !isOpen }), "aria-label": "Plier / d\xE9plier" }, isOpen ? "▾" : "▸"),
             h("span", null, "📁"),
-            h("input", { defaultValue: f.nom, onBlur: (e) => renameFolder(f, e.target.value), onKeyDown: (e) => { if (e.key === "Enter") e.target.blur(); }, style: { ...inp, fontWeight: 700, flex: 1, maxWidth: 280, background: "transparent" }, "aria-label": "Nom du dossier" }),
+            adminMode ? h("input", { defaultValue: f.nom, onBlur: (e) => renameFolder(f, e.target.value), onKeyDown: (e) => { if (e.key === "Enter") e.target.blur(); }, style: { ...inp, fontWeight: 700, flex: 1, maxWidth: 280, background: "transparent" }, "aria-label": "Nom du dossier" }) : h("b", { style: { flex: 1, fontSize: 14, cursor: "pointer" }, onClick: () => setOpen({ ...open, [f.id]: !isOpen }) }, f.nom),
             h("span", { style: { fontSize: 12, color: "#5F5E5A" } }, `${data.links.filter((l) => l.folder === f.id).length} lien(s)`),
-            h("button", { style: btn, onClick: () => delFolder(f), title: "Supprimer le dossier" }, "✕")),
-          isOpen && h("div", { style: { padding: "2px 10px 6px" } }, links.length ? links.map(LinkRow) : h("p", { style: { fontSize: 12, color: "#8a8368", margin: "6px 0" } }, "Dossier vide : ajoutez un lien en choisissant ce dossier ci-dessus.")));
+            adminMode && h("button", { style: btn, onClick: () => delFolder(f), title: "Supprimer le dossier" }, "✕")),
+          isOpen && h("div", { style: { padding: "2px 10px 6px" } }, links.length ? links.map(LinkRow) : h("p", { style: { fontSize: 12, color: "#8a8368", margin: "6px 0" } }, (adminMode ? "Dossier vide : ajoutez un lien en choisissant ce dossier ci-dessus." : "Dossier vide."))));
       }),
-      (rootLinks.length > 0 || folders.length === 0) && h("div", { style: { border: "1px solid #C9C2AE", borderRadius: 6, background: "#fff", padding: "6px 10px" } },
-        h("p", { style: { margin: "0 0 2px", fontWeight: 700, fontSize: 13 } }, "Sans dossier"),
+      (rootLinks.length > 0 || (adminMode && folders.length === 0)) && h("div", { style: { border: "1px solid #C9C2AE", borderRadius: 6, background: "#fff", padding: "6px 10px" } },
+        h("p", { style: { margin: "0 0 2px", fontWeight: 700, fontSize: 13 } }, "Autres documents"),
         rootLinks.length ? rootLinks.map(LinkRow) : h("p", { style: { fontSize: 12, color: "#8a8368", margin: "4px 0" } }, "Aucun lien pour l'instant.")),
       viewer && h("div", { style: { position: "fixed", inset: 0, background: "rgba(10,22,40,0.75)", zIndex: 90, display: "flex", flexDirection: "column", padding: 12 } },
         h("div", { style: { display: "flex", gap: 8, alignItems: "center", marginBottom: 8 } },
           h("b", { style: { color: "#fff", flex: 1 } }, viewer.titre),
-          h("a", { href: viewer.url, target: "_blank", rel: "noreferrer", style: { ...btnP, textDecoration: "none", color: "#0a1628" } }, "Ouvrir dans un nouvel onglet"),
+          h("a", { href: openUrl(viewer.url), target: "_blank", rel: "noreferrer", style: { ...btnP, textDecoration: "none", color: "#0a1628" } }, "Ouvrir dans un nouvel onglet"),
           h("button", { style: btn, onClick: () => setViewer(null) }, "Fermer")),
         h("iframe", { src: viewerUrl(viewer.url), title: viewer.titre, style: { flex: 1, border: 0, background: "#fff", borderRadius: 6 } }),
-        h("p", { style: { color: "#f0e2a8", fontSize: 12, margin: "6px 0 0" } }, "Si le document ne s'affiche pas ici, utilisez \xAB Ouvrir dans un nouvel onglet \xBB.")));
+        h("p", { style: { color: "#f0e2a8", fontSize: 12, margin: "6px 0 0" } }, "Si le document ne s'affiche pas ici (ou demande de se connecter), v\xE9rifiez que le fichier est partag\xE9 en \xAB Tous les utilisateurs disposant du lien \xBB, ou utilisez \xAB Ouvrir dans un nouvel onglet \xBB.")));
   }
   var styles5 = {
     page: { minHeight: "100vh", background: "radial-gradient(ellipse at 50% 40%, #0096d6 0%, #007BB5 35%, #005a85 65%, #003a57 100%)", padding: 14 },
@@ -27959,12 +28021,42 @@ Continuer ?`;
       projets
     };
   }
+  function printSynthDoc() {
+    const el = document.querySelector(".synth-overlay .synth-doc");
+    if (!el) return;
+    const title = "Synth\u00E8se de saison - Billard Club Prayssacois";
+    const iframe = document.createElement("iframe");
+    iframe.style.cssText = "position:fixed;left:-9999px;top:0;width:718px;height:1047px;border:0;";
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${title}</title><style>
+      @page { size: A4; margin: 10mm; }
+      html, body { margin: 0; padding: 0; background: #fff; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+      .synth-doc { max-width: none !important; padding: 0 !important; margin: 0 !important; font-family: Arial, sans-serif; }
+      body { overflow: hidden; }
+      .synth-doc * { margin-top: 0.3em !important; margin-bottom: 0.3em !important; }
+      .synth-doc { font-size: 12px; line-height: 1.35; }
+      h1, h2, h3, h4 { break-after: avoid; }
+      .synth-doc > div > div { break-inside: avoid; }
+    </style></head><body>${el.outerHTML}</body></html>`);
+    doc.close();
+    const go = () => {
+      try {
+      } catch (e) {
+      }
+      try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (e) { window.alert("Impression impossible depuis cette fen\u00EAtre : utilisez Ctrl+P."); }
+      setTimeout(() => iframe.remove(), 60000);
+    };
+    setTimeout(go, 400);
+  }
   function SyntheseDoc({ snap, mode }) {
     const h = import_react14.createElement;
     const d = snap.data, m = snap.manual || {};
     const edit = mode === "apercu";
     const Box = (txt) => edit ? h("div", { style: { border: "2px dashed #d9822b", background: "#fff1e0", color: "#8a4a00", padding: "6px 10px", borderRadius: 4, fontSize: 12.5, margin: "6px 0" } }, "✎ \xC0 compl\xE9ter : " + txt) : null;
-    const sec = { pageBreakBefore: "always", paddingTop: 6 };
+    const sec = { paddingTop: 6, marginTop: 10 };
     const H = (t) => h("h2", { style: { fontFamily: "Georgia, serif", color: "#0a1628", borderBottom: "3px solid #c9a227", paddingBottom: 4, margin: "0 0 12px", fontSize: 21 } }, t);
     const Key = (v, l) => h("div", { style: { flex: "1 1 140px", textAlign: "center", border: "1px solid #c9a227", borderRadius: 8, padding: "12px 6px", background: "#fffdf5" } }, h("div", { style: { fontSize: 34, fontWeight: 700, color: "#B1432F", lineHeight: 1 } }, v === null || v === void 0 ? "—" : v), h("div", { style: { fontSize: 12, color: "#444", marginTop: 4 } }, l));
     const Bars = (rows, color, unit) => {
@@ -28092,10 +28184,10 @@ Continuer ?`;
     const btnP = { ...btn, background: "#c9a227", fontWeight: 700 };
     const Overlay = (children, onClose) => h("div", { className: "synth-overlay", style: { position: "fixed", inset: 0, background: "rgba(10,22,40,0.7)", zIndex: 80, overflow: "auto", padding: 16 } },
       h("div", { className: "no-print", style: { maxWidth: 820, margin: "0 auto 8px", display: "flex", gap: 8, justifyContent: "flex-end" } },
-        h("button", { style: btnP, onClick: () => window.print() }, "🖨 Imprimer / PDF"), h("button", { style: btn, onClick: onClose }, "Fermer")), children);
+        h("button", { style: btnP, onClick: printSynthDoc, "data-testid": "synth-print" }, "Imprimer / Enregistrer en PDF"), h("button", { style: btn, onClick: onClose }, "Fermer")), children);
     const fieldTa = (key, label, rows) => h("label", { style: { display: "block", marginBottom: 8, fontSize: 12.5, fontWeight: 600 } }, label, h("textarea", { rows: rows || 3, value: prep.manual[key] || "", onChange: (e) => setPrep({ ...prep, manual: { ...prep.manual, [key]: e.target.value } }), style: { display: "block", width: "100%", boxSizing: "border-box", fontSize: 13, padding: 6, border: "1px solid #C9C2AE", borderRadius: 4, fontWeight: 400 } }));
     return h("div", { style: { margin: "10px 0 16px", padding: 14, background: "#fdf8f0", border: "1px solid #C9C2AE", borderRadius: 8 }, className: "no-print", "data-testid": "synth-bloc" },
-      h("style", null, "@media print { body * { visibility: hidden !important; } .synth-overlay, .synth-overlay * { visibility: visible !important; } .synth-overlay { position: absolute !important; left: 0; top: 0; width: 100%; background: #fff !important; overflow: visible !important; padding: 0 !important; } .synth-overlay .no-print { display: none !important; } @page { size: A4; margin: 12mm; } }"),
+      h("style", null, "@media print { body * { visibility: hidden !important; } .synth-overlay, .synth-overlay * { visibility: visible !important; } .synth-overlay { position: absolute !important; left: 0; top: 0; width: 100%; background: #fff !important; overflow: visible !important; padding: 0 !important; } .synth-overlay .no-print { display: none !important; } @page { size: A4; margin: 10mm; } }"),
       h("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } },
         h("p", { className: "p5-serif", style: { margin: 0, fontWeight: 700, fontSize: 16, flex: 1 } }, "📑 Synth\xE8ses de saison (AG)"),
         adminMode && h("button", { style: btnP, onClick: openPrep, disabled: busy, "data-testid": "synth-prep" }, "Pr\xE9parer la synth\xE8se de la saison")),
