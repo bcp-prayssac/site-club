@@ -4,7 +4,7 @@
 <meta name="description" content="Site officiel du Billard Club Prayssacois (Lot) : présentation du club, écoles de billard, compétitions, tournois internes, réservation des tables et espace réservé aux adhérents.">
 <title>Billard Club Prayssacois</title><style>html,body,#root { margin:0; padding:0; height:100%; }</style></head>
 <body><div id="root"></div>
-<script>window.__SITE_BUILD_DATE__="07/12/2026 (b)";</script>
+<script>window.__SITE_BUILD_DATE__="07/12/2026 (c)";</script>
 <script>(() => {
   var __create = Object.create;
   var __defProp = Object.defineProperty;
@@ -13406,7 +13406,11 @@
     cx.drawImage(src, 0, 0, cw, ch);
     close();
     const out = canvas.toDataURL("image/jpeg", quality);
-    if (!out || out.length < 200) throw new Error("empty");
+    const suspectBlank = !out || out.length < 200 || (file.size > 40000 && out.length < 6000);
+    if (suspectBlank) {
+      if (file.size > 1500000) throw new Error("blank-canvas");
+      return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
+    }
     return out;
   }
   function NewsPhotoDrop({ photoUrl, onChange }) {
