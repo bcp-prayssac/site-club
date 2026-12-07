@@ -4,7 +4,7 @@
 <meta name="description" content="Site officiel du Billard Club Prayssacois (Lot) : présentation du club, écoles de billard, compétitions, tournois internes, réservation des tables et espace réservé aux adhérents.">
 <title>Billard Club Prayssacois</title><style>html,body,#root { margin:0; padding:0; height:100%; }</style></head>
 <body><div id="root"></div>
-<script>window.__SITE_BUILD_DATE__="01/12/2026 (a)";</script>
+<script>window.__SITE_BUILD_DATE__="07/12/2026 (a)";</script>
 <script>(() => {
   var __create = Object.create;
   var __defProp = Object.defineProperty;
@@ -13340,7 +13340,7 @@
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          { const cx = canvas.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, width, height); cx.drawImage(img, 0, 0, width, height); }
           resolve(canvas.toDataURL("image/jpeg", quality));
         };
         img.onerror = reject;
@@ -13390,6 +13390,7 @@
       try {
         onChange(await resizeImageFile(file));
       } catch (e) {
+        window.alert("Cette photo ne peut pas \u00EAtre lue (format non pris en charge, par exemple HEIC). Essayez une photo JPG ou PNG.");
       }
     };
     return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
@@ -14913,6 +14914,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
           resolve(canvas.toDataURL("image/jpeg", quality));
         };
@@ -15967,7 +15969,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          { const cx = canvas.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, width, height); cx.drawImage(img, 0, 0, width, height); }
           resolve(canvas.toDataURL("image/jpeg", quality));
         };
         img.onerror = reject;
@@ -16613,7 +16615,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          { const cx = canvas.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, width, height); cx.drawImage(img, 0, 0, width, height); }
           resolve(canvas.toDataURL("image/jpeg", quality));
         };
         img.onerror = reject;
@@ -17414,7 +17416,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          { const cx = canvas.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, width, height); cx.drawImage(img, 0, 0, width, height); }
           resolve(canvas.toDataURL("image/jpeg", quality));
         };
         img.onerror = reject;
@@ -18809,7 +18811,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          { const cx = canvas.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, width, height); cx.drawImage(img, 0, 0, width, height); }
           resolve(canvas.toDataURL("image/jpeg", quality));
         };
         img.onerror = reject;
@@ -19512,7 +19514,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          { const cx = canvas.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, width, height); cx.drawImage(img, 0, 0, width, height); }
           resolve(canvas.toDataURL("image/jpeg", quality));
         };
         img.onerror = reject;
@@ -20228,7 +20230,7 @@ En d\xE9cembre 2025, **Claude Bouysset**, fondateur et pr\xE9sident pendant plus
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          { const cx = canvas.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, width, height); cx.drawImage(img, 0, 0, width, height); }
           resolve(canvas.toDataURL("image/jpeg", quality));
         };
         img.onerror = reject;
@@ -22339,7 +22341,7 @@ Motif affich\xE9 (facultatif, ex. \xAB r\xE9fection du tapis \xBB) :`,
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          { const cx = canvas.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, width, height); cx.drawImage(img, 0, 0, width, height); }
           resolve(canvas.toDataURL("image/jpeg", quality));
         };
         img.onerror = reject;
@@ -25244,7 +25246,7 @@ Supprimer quand m\xEAme ?`)) removeAdherent(a.id);
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          { const cx = canvas.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, width, height); cx.drawImage(img, 0, 0, width, height); }
           resolve(canvas.toDataURL("image/jpeg", quality));
         };
         img.onerror = reject;
