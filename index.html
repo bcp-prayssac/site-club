@@ -4,7 +4,7 @@
 <meta name="description" content="Site officiel du Billard Club Prayssacois (Lot) : présentation du club, écoles de billard, compétitions, tournois internes, réservation des tables et espace réservé aux adhérents.">
 <title>Billard Club Prayssacois</title><style>html,body,#root { margin:0; padding:0; height:100%; }</style></head>
 <body><div id="root"></div>
-<script>window.__SITE_BUILD_DATE__="07/12/2026 (a)";</script>
+<script>window.__SITE_BUILD_DATE__="07/12/2026 (b)";</script>
 <script>(() => {
   var __create = Object.create;
   var __defProp = Object.defineProperty;
@@ -13382,13 +13382,40 @@
     });
     return groups;
   }
+  async function resizeNewsPhoto(file, maxDim = 1100, quality = 0.8) {
+    let src, w, h2, close = () => {};
+    if (typeof createImageBitmap === "function") {
+      try {
+        const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+        src = bmp; w = bmp.width; h2 = bmp.height; close = () => bmp.close && bmp.close();
+      } catch (e) { src = null; }
+    }
+    if (!src) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+        src = img; w = img.naturalWidth; h2 = img.naturalHeight;
+      } finally { setTimeout(() => URL.revokeObjectURL(url), 1e4); }
+    }
+    const k = Math.min(1, maxDim / Math.max(w, h2));
+    const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h2 * k));
+    const canvas = document.createElement("canvas");
+    canvas.width = cw; canvas.height = ch;
+    const cx = canvas.getContext("2d");
+    cx.fillStyle = "#fff"; cx.fillRect(0, 0, cw, ch);
+    cx.drawImage(src, 0, 0, cw, ch);
+    close();
+    const out = canvas.toDataURL("image/jpeg", quality);
+    if (!out || out.length < 200) throw new Error("empty");
+    return out;
+  }
   function NewsPhotoDrop({ photoUrl, onChange }) {
     const inputRef = (0, import_react2.useRef)(null);
     const [dragOver, setDragOver] = (0, import_react2.useState)(false);
     const handleFile = async (file) => {
       if (!file || !file.type || !file.type.startsWith("image/")) return;
       try {
-        onChange(await resizeImageFile(file));
+        onChange(await resizeNewsPhoto(file));
       } catch (e) {
         window.alert("Cette photo ne peut pas \u00EAtre lue (format non pris en charge, par exemple HEIC). Essayez une photo JPG ou PNG.");
       }
@@ -14517,7 +14544,7 @@
     newsViewport: { flex: 1, overflow: "hidden", position: "relative", marginTop: 4 },
     newsTrack: { display: "flex", flexDirection: "column", gap: 12 },
     newsItem: { display: "flex", gap: 10, paddingBottom: 10, borderLeft: `3px solid ${GOLD}`, paddingLeft: 10, background: "rgba(201,162,39,0.06)", borderRadius: "0 8px 8px 0" },
-    newsImg: { width: 128, height: 96, objectFit: "cover", borderRadius: 6, border: "1px solid rgba(201,162,39,0.4)", flexShrink: 0 },
+    newsImg: { width: 128, height: 96, objectFit: "contain", background: "rgba(255,255,255,0.9)", borderRadius: 6, border: "1px solid rgba(201,162,39,0.4)", flexShrink: 0 },
     newsVideoLink: { display: "inline-block", marginTop: 4, fontSize: 11.5, color: GOLD, fontWeight: 700, textDecoration: "none" },
     lightboxOverlay: {
       position: "fixed",
